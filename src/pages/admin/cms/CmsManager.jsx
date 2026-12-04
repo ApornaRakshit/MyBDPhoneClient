@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import API from '../../../services/api';
 import { RichTextEditor } from '../../../components/cms/RichTextEditor';
+import { getPageConfig } from '../../../config/pageManagerConfigs';
 import { Save, Plus, Pencil, Trash2, Eye, EyeOff, ArrowUp, ArrowDown, RefreshCw, ArrowLeft, Copy, UploadCloud } from 'lucide-react';
 
 const LABELS = { header:'Header / Navbar Manager', footer:'Footer Manager', home:'Home Page Manager', pages:'Pages & Landing CMS', features:'Features Manager', faq:'FAQ Manager', testimonials:'Testimonials Manager', blog:'Blog / News Manager', media:'Media Library', settings:'Global Site Settings', contact:'Contact Page Manager', callcenter:'Call Center Solution Manager' };
@@ -436,9 +437,17 @@ function PageManager({pages,editing,setEditing,editorOpen,setEditorOpen,savePage
                             Manage Hub
                           </Link>
                         ) : null}
-                        <button type="button" onClick={()=>setEditing({...p})} className="p-2 border rounded-lg hover:bg-slate-100" title="Edit Metadata">
+                        <Link
+                          to={(() => {
+                            const cleanSlug = String(p.slug || '').replace(/^\/+|\/+$/g, '');
+                            const cfg = getPageConfig(cleanSlug);
+                            return cfg.directAdminPath || `/admin/cms/page/${cleanSlug}`;
+                          })()}
+                          className="p-2 border rounded-lg hover:bg-[#12544F] hover:text-white text-[#12544F] transition-colors"
+                          title="Edit Page"
+                        >
                           <Pencil className="w-4 h-4"/>
-                        </button>
+                        </Link>
                         <button type="button" onClick={()=>onManageSections(p)} className="px-2.5 py-1.5 border rounded-lg text-[11px] font-bold text-[#12544F] hover:bg-slate-100">
                           Sections
                         </button>

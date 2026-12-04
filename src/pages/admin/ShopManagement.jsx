@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import API from '../../services/api';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 import {
   ShoppingBag,
   Plus,
@@ -60,6 +62,7 @@ export const AdminShopManagement = () => {
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
 
+  const bulk = useBulkDelete('shop', () => loadProducts());
   const loadProducts = async () => {
     setLoading(true);
     setActionError('');
@@ -415,6 +418,16 @@ export const AdminShopManagement = () => {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-sm">
+                {bulk.enabled && (
+                  <th className="pb-3 pr-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={filteredProducts.length > 0 && bulk.selectedIds.length === filteredProducts.length}
+                      onChange={() => bulk.toggleSelectAll(filteredProducts.map((p) => p.id))}
+                      className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="pb-3">Product Name</th>
                 <th className="pb-3">Category</th>
                 <th className="pb-3">Price & Cycle</th>
@@ -443,6 +456,16 @@ export const AdminShopManagement = () => {
                   const methods = Array.isArray(p.payment_methods) ? p.payment_methods : null;
                   return (
                     <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                      {bulk.enabled && (
+                        <td className="py-4 pr-3">
+                          <input
+                            type="checkbox"
+                            checked={bulk.selectedIds.includes(p.id)}
+                            onChange={() => bulk.toggleSelect(p.id)}
+                            className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-4">
                         <div className="font-extrabold text-[#092328] text-sm">{p.name}</div>
                         <div className="text-[11px] text-slate-400 truncate max-w-xs">{p.description}</div>
@@ -771,6 +794,12 @@ export const AdminShopManagement = () => {
           </div>
         </div>
       )}
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

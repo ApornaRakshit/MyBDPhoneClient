@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import API from "../../services/api";
+import { CouponManagement } from "./CouponManagement";
 import {
   Plus,
   Pencil,
@@ -25,6 +27,7 @@ const empty = {
 };
 
 export const AdminPaymentMethods = () => {
+  const navigate = useNavigate();
   const [methods, setMethods] = useState([]),
     [form, setForm] = useState(empty),
     [editing, setEditing] = useState(null),
@@ -124,6 +127,7 @@ export const AdminPaymentMethods = () => {
           </button>
         </div>
       </div>
+      <CouponManagement />
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -241,7 +245,6 @@ export const AdminPaymentMethods = () => {
               >
                 <option value="gateway">Gateway</option>
                 <option value="mobile_banking">Mobile Banking</option>
-                <option value="voucher">Voucher</option>
                 <option value="bank">Bank</option>
                 <option value="manual">Manual</option>
               </select>

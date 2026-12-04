@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import API from '../../services/api';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import {
   Lock,
@@ -31,6 +32,8 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,26 +53,40 @@ const Register = () => {
       return;
     }
 
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters.');
-      return;
-    }
-
-    if (
-      !/[a-z]/.test(formData.password) ||
-      !/[A-Z]/.test(formData.password) ||
-      !/\d/.test(formData.password) ||
-      !/[^A-Za-z0-9]/.test(formData.password)
-    ) {
-      setError(
-        'Password must include uppercase, lowercase, number, and special character.'
-      );
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
     setLoading(true);
 
     try {
+      await API.post('/auth/send-register-otp', {
+        email: formData.email,
+        name: formData.name,
+      });
+      setOtpStep(true);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to send OTP'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtpAndRegister = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    const phone = formData.phone.trim().replace(/[\s()-]/g, '');
+    try {
+      await API.post('/auth/verify-register-otp', {
+        email: formData.email,
+        otp,
+      });
       const result = await register(
         formData.name,
         formData.email,
@@ -78,19 +95,66 @@ const Register = () => {
         formData.company_name,
         formData.confirm_password
       );
-
       setEmailVerificationRequired(Boolean(result?.email_verification_required));
       setRegistered(true);
     } catch (err) {
       setError(
         err.response?.data?.message ||
           err.message ||
-          'Registration failed'
+          'OTP verification failed'
       );
     } finally {
       setLoading(false);
     }
   };
+
+  if (otpStep && !registered) {
+    return (
+      <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50">
+        <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+          <BrandLogo size="lg" showTagline={true} />
+          <form
+            onSubmit={handleVerifyOtpAndRegister}
+            className="mt-6 bg-white py-9 px-6 sm:px-10 rounded-3xl shadow-xl border border-slate-200 space-y-5 text-left"
+          >
+            <h2 className="text-2xl font-black text-[#092328] text-center">Verify Your Email</h2>
+            <p className="text-sm text-slate-600 text-center">
+              We sent a 6-digit OTP to <span className="font-bold text-[#12544F]">{formData.email}</span>
+            </p>
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            <input
+              required
+              type="text"
+              maxLength={6}
+              placeholder="Enter 6-digit OTP"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+              className="w-full p-3.5 text-center text-2xl font-black tracking-[0.5em] rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#12544F]"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 rounded-xl bg-[#12544F] hover:bg-[#092328] text-white font-bold text-sm cursor-pointer"
+            >
+              {loading ? 'Verifying...' : 'Verify OTP & Create Account'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOtpStep(false)}
+              className="w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              ← Back to Registration Form
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   if (registered) {
     return (
@@ -291,8 +355,7 @@ const Register = () => {
             </div>
 
             <p className="text-[11px] leading-relaxed text-slate-400">
-              Password must contain at least 8 characters, including uppercase,
-              lowercase, number, and special character.
+              Password must be at least 6 characters long.
             </p>
 
             <button

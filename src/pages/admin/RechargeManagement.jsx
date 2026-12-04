@@ -9,6 +9,8 @@ import {
   RefreshCw
 } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 
 const PAGE_SIZE = 15;
 
@@ -48,6 +50,7 @@ export const AdminRechargeManagement = () => {
     ledgerPage * PAGE_SIZE
   );
 
+  const bulk = useBulkDelete('recharges', () => loadData());
   return (
     <div className="space-y-8 pb-12">
       {/* Header */}
@@ -102,6 +105,16 @@ export const AdminRechargeManagement = () => {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-sm">
+                  {bulk.enabled && (
+                    <th className="pb-3 pr-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={paginatedRecharges.length > 0 && bulk.selectedIds.length === paginatedRecharges.length}
+                        onChange={() => bulk.toggleSelectAll(paginatedRecharges.map((r) => r.id))}
+                        className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                      />
+                    </th>
+                  )}
                   <th className="pb-3">Transaction ID</th>
                   <th className="pb-3">Customer User</th>
                   <th className="pb-3">Gateway</th>
@@ -126,6 +139,16 @@ export const AdminRechargeManagement = () => {
                 ) : (
                   paginatedRecharges.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50 transition-colors">
+                      {bulk.enabled && (
+                        <td className="py-3.5 pr-3">
+                          <input
+                            type="checkbox"
+                            checked={bulk.selectedIds.includes(r.id)}
+                            onChange={() => bulk.toggleSelect(r.id)}
+                            className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-3.5 font-mono font-bold text-[#12544F] text-sm">
                         {r.transaction_id}
                       </td>
@@ -232,6 +255,12 @@ export const AdminRechargeManagement = () => {
           </div>
         )}
       </div>
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

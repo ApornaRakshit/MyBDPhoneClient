@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import API from '../../services/api';
 import { Search, Eye, RefreshCw, PackageCheck } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 
 const money = (v) => `৳${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 const paymentStage = (o) =>
@@ -84,6 +86,7 @@ export const AdminOrderManagement = () => {
 
   const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
+  const bulk = useBulkDelete('orders', () => load());
   return (
     <div className="space-y-7 pb-12">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -137,6 +140,16 @@ export const AdminOrderManagement = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-400">
               <tr>
+                {bulk.enabled && (
+                  <th className="px-4 py-4 w-10">
+                    <input
+                      type="checkbox"
+                      checked={paginatedOrders.length > 0 && bulk.selectedIds.length === paginatedOrders.length}
+                      onChange={() => bulk.toggleSelectAll(paginatedOrders.map((o) => o.id))}
+                      className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="px-5 py-4">Order #</th>
                 <th className="px-5 py-4">Customer</th>
                 <th className="px-5 py-4">Package / Item</th>
@@ -165,6 +178,16 @@ export const AdminOrderManagement = () => {
                   const stage = paymentStage(o);
                   return (
                     <tr key={o.id} className="hover:bg-slate-50 transition-colors">
+                      {bulk.enabled && (
+                        <td className="px-4 py-4">
+                          <input
+                            type="checkbox"
+                            checked={bulk.selectedIds.includes(o.id)}
+                            onChange={() => bulk.toggleSelect(o.id)}
+                            className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="px-5 py-4 font-mono text-sm font-bold text-[#12544F]">
                         {o.order_number}
                       </td>
@@ -284,6 +307,12 @@ export const AdminOrderManagement = () => {
           </div>
         </div>
       )}
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

@@ -115,7 +115,7 @@ export const UserMyPackages = () => {
 
               <div className="pt-6">
                 <Link
-                  to="/packages"
+                  to={`/user/checkout?packageId=${pkg.id}`}
                   className="w-full py-2.5 rounded-xl font-bold text-sm text-center block bg-[#12544F] hover:bg-[#092328] text-white transition-colors shadow-2xs"
                 >
                   Switch / Subscribe

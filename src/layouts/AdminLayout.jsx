@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { PAGE_GROUPS, PAGE_REGISTRY } from '../config/pageManagerConfigs';
 import { BrandLogo } from '../components/common/BrandLogo';
 import API from '../services/api';
 import {
@@ -16,6 +17,8 @@ import {
   CreditCard,
   FileText,
   Settings,
+  Trash2,
+  Sparkles,
   Shield,
   CalendarCheck,
   BadgeDollarSign,
@@ -312,6 +315,7 @@ export const AdminLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [adminNotifications, setAdminNotifications] = useState([]);
   const [adminUnread, setAdminUnread] = useState(0);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -426,6 +430,47 @@ export const AdminLayout = () => {
     location.pathname.startsWith('/admin/navigation') ||
     location.pathname.startsWith('/admin/cms');
   const [cmsOpen, setCmsOpen] = useState(isCmsPath);
+  const [pageMgmtOpen, setPageMgmtOpen] = useState(
+    location.pathname.startsWith('/admin/cms/page') || location.pathname === '/admin/cms/pages'
+  );
+  const [openGroups, setOpenGroups] = useState({ homepage: true });
+  const [dbPages, setDbPages] = useState(null);
+
+  useEffect(() => {
+    const fetchCmsPages = () => {
+      API.get('/cms/admin/pages')
+        .then((res) => setDbPages(res.data?.pages || res.data || []))
+        .catch(() => {});
+    };
+    fetchCmsPages();
+    window.addEventListener('cms-pages-updated', fetchCmsPages);
+    return () => window.removeEventListener('cms-pages-updated', fetchCmsPages);
+  }, []);
+
+  const dynamicPagesByGroup = useMemo(() => {
+    const normalize = (s) => String(s || '').replace(/^\/+|\/+$/g, '');
+    if (!dbPages) {
+      return PAGE_GROUPS.reduce((acc, g) => {
+        acc[g.id] = PAGE_REGISTRY.filter((p) => p.group === g.id);
+        return acc;
+      }, {});
+    }
+    const dbSlugs = new Set(dbPages.map((p) => normalize(p.slug)));
+    const regSlugs = new Set(PAGE_REGISTRY.map((p) => p.slug));
+    const grouped = PAGE_GROUPS.reduce((acc, g) => {
+      acc[g.id] = PAGE_REGISTRY.filter((p) => p.group === g.id && (p.slug === 'home' || dbSlugs.has(p.slug)));
+      return acc;
+    }, {});
+    const custom = dbPages
+      .filter((p) => !regSlugs.has(normalize(p.slug)))
+      .map((p) => ({
+        slug: normalize(p.slug),
+        title: p.title || normalize(p.slug),
+        group: 'custom',
+      }));
+    if (custom.length > 0) grouped.custom = custom;
+    return grouped;
+  }, [dbPages]);
 
   const adminNav = [
     { name: 'Analytics Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
@@ -447,24 +492,11 @@ export const AdminLayout = () => {
       icon: FileText,
       badge: 'CMS',
       isGroup: true,
-      children: [
-        { name: 'Navigation Menu Manager', path: '/admin/navigation', icon: Menu },
-        { name: 'Pages / Landing CMS', path: '/admin/cms/pages', icon: FileText },
-        { name: 'Contact Page CMS', path: '/admin/cms/contact', icon: FileText },
-        { name: 'Resources & Guides CMS', path: '/admin/cms/resources', icon: BookOpen },
-        { name: 'Header / Navbar Manager', path: '/admin/cms/header', icon: FileText },
-        { name: 'Footer Manager', path: '/admin/cms/footer', icon: FileText },
-        { name: 'Home Page Manager', path: '/admin/cms/home', icon: FileText },
-        { name: 'Brand Logos / Clients', path: '/admin/cms/home?tab=clients', icon: FileText },
-        { name: 'Features Manager', path: '/admin/cms/features', icon: FileText },
-        { name: 'FAQ Manager', path: '/admin/cms/home?tab=faq', icon: FileText },
-        { name: 'Testimonials', path: '/admin/cms/testimonials', icon: FileText },
-        { name: 'Blog / News', path: '/admin/cms/blog', icon: FileText },
-        { name: 'Media Library', path: '/admin/cms/media', icon: FileText },
-        { name: 'Global Site Settings', path: '/admin/cms/settings', icon: Settings },
-      ],
+      children: [],
     },
     { name: 'My Account & Security', path: '/admin/profile', icon: UserCircle },
+    { name: 'Trash Bin', path: '/admin/trash', icon: Trash2 },
+    { name: 'User Roles & Staff', path: '/admin/roles', icon: Shield },
     { name: 'System Settings', path: '/admin/settings', icon: Settings },
   ];
 
@@ -474,7 +506,7 @@ export const AdminLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-700 flex antialiased selection:bg-[#12544F]/15 selection:text-[#12544F]">
       
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-30 shadow-xs">
@@ -516,7 +548,178 @@ export const AdminLayout = () => {
                   </button>
 
                   {cmsOpen && (
-                    <div className="pl-6 pr-1 py-1 space-y-1 bg-slate-50/70 rounded-xl border border-slate-100/80">
+                    <div className="mt-1 space-y-1">
+                      {/* Expandable Page Management Menu */}
+                      <div className="space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPageMgmtOpen(!pageMgmtOpen)}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                            location.pathname.startsWith('/admin/cms/page') || location.pathname === '/admin/cms/pages'
+                              ? 'bg-[#12544F]/10 text-[#12544F]'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <FileText className="w-4 h-4" />
+                            Page Management
+                          </span>
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${pageMgmtOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {pageMgmtOpen && (
+                          <div className="pl-3 space-y-0.5">
+                            <Link
+                              to="/admin/cms/pages"
+                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
+                                location.pathname === '/admin/cms/pages'
+                                  ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
+                                  : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-[#12544F]'
+                              }`}
+                            >
+                              <FileText className={`w-4 h-4 shrink-0 ${location.pathname === '/admin/cms/pages' ? 'text-[#12544F]' : 'text-slate-400'}`} />
+                              <span>All Pages (Inventory)</span>
+                            </Link>
+
+                            {PAGE_GROUPS.map((grp) => {
+                              const grpPages = dynamicPagesByGroup[grp.id] || [];
+                              if (grpPages.length === 0) return null;
+                              const isGrpOpen = !!openGroups[grp.id];
+                              return (
+                                <div key={grp.id} className="space-y-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))}
+                                    className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-[#12544F]"
+                                  >
+                                    <span className="flex items-center gap-2.5">
+                                      <BookOpen className="w-4 h-4 shrink-0 text-slate-400" />
+                                      <span>{grp.label}</span>
+                                    </span>
+                                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isGrpOpen ? 'rotate-180' : ''}`} />
+                                  </button>
+                                  {isGrpOpen && (
+                                    <div className="pl-3 space-y-0.5">
+                                      {grpPages.map((pg) => {
+                                        const target = pg.directAdminPath || `/admin/cms/page/${pg.slug}`;
+                                        const active = location.pathname === target;
+                                        return (
+                                          <Link
+                                            key={pg.slug}
+                                            to={target}
+                                            className={`block px-3 py-1.5 rounded-lg text-sm font-medium truncate ${
+                                              active
+                                                ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
+                                                : 'text-slate-600 hover:bg-slate-50 hover:text-[#12544F]'
+                                            }`}
+                                          >
+                                            {pg.title}
+                                          </Link>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+
+                            <Link
+                              to="/admin/cms/pages?create=1"
+                              className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-[#12544F] hover:bg-emerald-50"
+                            >
+                              <FileText className="w-4 h-4 shrink-0 text-[#12544F]" />
+                              <span>+ Create New Page</span>
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* WEBSITE LAYOUT */}
+                      <div className="pt-2">
+                        <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Website Layout
+                        </p>
+                        {[
+                          { name: 'Navigation Menu Manager', path: '/admin/navigation', icon: Menu },
+                          { name: 'Header & Navbar Settings', path: '/admin/cms/header', icon: FileText },
+                          { name: 'Footer Manager', path: '/admin/cms/footer', icon: FileText },
+                        ].map((link) => {
+                          const Icon = link.icon;
+                          const active = location.pathname === link.path;
+                          return (
+                            <Link
+                              key={link.path}
+                              to={link.path}
+                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
+                                active
+                                  ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
+                                  : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-[#12544F]'
+                              }`}
+                            >
+                              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#12544F]' : 'text-slate-400'}`} />
+                              <span className="truncate">{link.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+
+                      {/* SHARED CONTENT */}
+                      <div className="pt-2">
+                        <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Shared Content
+                        </p>
+                        {[
+                          { name: 'Testimonials', path: '/admin/cms/testimonials', icon: BookOpen },
+                          { name: 'Blog / News', path: '/admin/cms/blog', icon: FileText },
+                          { name: 'Shared Content Library', path: '/admin/cms/features', icon: BookOpen },
+                        ].map((link) => {
+                          const Icon = link.icon;
+                          const active = location.pathname === link.path;
+                          return (
+                            <Link
+                              key={link.path}
+                              to={link.path}
+                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
+                                active
+                                  ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
+                                  : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-[#12544F]'
+                              }`}
+                            >
+                              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#12544F]' : 'text-slate-400'}`} />
+                              <span className="truncate">{link.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+
+                      {/* MEDIA & SETTINGS */}
+                      <div className="pt-2 pb-1">
+                        <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Media & Settings
+                        </p>
+                        {[
+                          { name: 'Media Library', path: '/admin/cms/media', icon: FileText },
+                          { name: 'Global Website Settings', path: '/admin/cms/settings', icon: Settings },
+                        ].map((link) => {
+                          const Icon = link.icon;
+                          const active = location.pathname === link.path;
+                          return (
+                            <Link
+                              key={link.path}
+                              to={link.path}
+                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
+                                active
+                                  ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
+                                  : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-[#12544F]'
+                              }`}
+                            >
+                              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#12544F]' : 'text-slate-400'}`} />
+                              <span className="truncate">{link.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+
                       {item.children.map((sub) => {
                         const [subPath, subQuery] = sub.path.split('?');
                         const isSubActive =
@@ -531,7 +734,7 @@ export const AdminLayout = () => {
                             to={sub.path}
                             className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
                               isSubActive
-                                ? 'bg-[#12544F] text-white font-bold shadow-xs'
+                                ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
                                 : 'text-slate-600 hover:text-[#092328] hover:bg-white'
                             }`}
                           >
@@ -547,14 +750,14 @@ export const AdminLayout = () => {
             }
 
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || (item.path === '/admin/payment-methods' && location.pathname === '/admin/coupons');
             return (
               <Link
                 key={item.name}
                 to={item.path}
                 className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                   isActive
-                    ? 'bg-[#12544F] text-white font-bold shadow-xs'
+                    ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
                     : 'text-slate-600 hover:text-[#092328] hover:bg-slate-100'
                 }`}
               >
@@ -812,8 +1015,50 @@ export const AdminLayout = () => {
               <Shield className="w-3.5 h-3.5 text-[#2A835F]" />
               <span>Super Admin Suite</span>
             </div>
-            <div className="w-8 h-8 rounded-full bg-[#12544F] text-white flex items-center justify-center text-sm font-bold shadow-xs">
-              {user?.name?.[0]?.toUpperCase() || 'A'}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className="w-8 h-8 rounded-full bg-[#12544F] hover:bg-[#092328] text-white flex items-center justify-center text-sm font-bold shadow-xs cursor-pointer transition-colors"
+                title={user?.name || 'Admin Profile'}
+              >
+                {user?.name?.[0]?.toUpperCase() || 'A'}
+              </button>
+              {profileMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setProfileMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
+                    <div className="px-4 py-2 border-b border-slate-100">
+                      <div className="text-xs font-bold text-slate-900 truncate">{user?.name || 'Admin'}</div>
+                      <div className="text-[11px] text-slate-500 truncate">{user?.email}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        navigate('/admin/profile');
+                      }}
+                      className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                    >
+                      My Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        logout();
+                        navigate('/admin/login');
+                      }}
+                      className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 font-semibold cursor-pointer"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -858,7 +1103,7 @@ export const AdminLayout = () => {
                             onClick={() => setSidebarOpen(false)}
                             className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
                               isSubActive
-                                ? 'bg-[#12544F] text-white font-bold'
+                                ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold'
                                 : 'text-slate-600 hover:bg-slate-100'
                             }`}
                           >
@@ -872,14 +1117,14 @@ export const AdminLayout = () => {
                 }
 
                 const Icon = item.icon;
-                const isActive = location.pathname === item.path;
+                const isActive = location.pathname === item.path || (item.path === '/admin/payment-methods' && location.pathname === '/admin/coupons');
                 return (
                   <Link
                     key={item.name}
                     to={item.path}
                     onClick={() => setSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold ${
-                      isActive ? 'bg-[#12544F] text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
+                      isActive ? 'bg-[#12544F]/10 text-[#12544F] border-l-4 border-[#12544F] font-semibold' : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">

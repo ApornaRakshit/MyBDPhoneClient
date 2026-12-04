@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import API from '../../services/api';
 import { CmsHtml } from '../../components/cms/CmsHtml';
+import { getCached, setCached } from '../../utils/cmsCache';
 import heroBg from '../../assets/hero-bg.png';
 
 const API_ROOT = String(
@@ -25,16 +26,23 @@ const parseJson = (value, fallback = {}) => {
 };
 
 export const CmsAwarePage = ({ slug, fallback: Fallback }) => {
-  const [mode, setMode] = useState('loading');
-  const [page, setPage] = useState(null);
-  const [sections, setSections] = useState([]);
+  const cached = getCached(`cms_page_${slug}`, null);
+  const [mode, setMode] = useState(cached ? 'cms' : 'loading');
+  const [page, setPage] = useState(cached?.page || null);
+  const [sections, setSections] = useState(cached?.sections || []);
 
   useEffect(() => {
     let active = true;
-
-    setMode('loading');
-    setPage(null);
-    setSections([]);
+    const localCached = getCached(`cms_page_${slug}`, null);
+    if (localCached) {
+      setPage(localCached.page);
+      setSections(localCached.sections || []);
+      setMode('cms');
+    } else {
+      setMode('loading');
+      setPage(null);
+      setSections([]);
+    }
 
     API.get(`/cms/public/page/${encodeURIComponent(slug)}`)
       .then((res) => {
@@ -42,6 +50,7 @@ export const CmsAwarePage = ({ slug, fallback: Fallback }) => {
         setPage(res.data.page);
         setSections(res.data.sections || []);
         setMode('cms');
+        setCached(`cms_page_${slug}`, { page: res.data.page, sections: res.data.sections || [] });
       })
       .catch((err) => {
         if (!active) return;

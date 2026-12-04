@@ -251,7 +251,7 @@ export const Navbar = () => {
     >
      
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-10">
         <div className="flex items-center justify-between">
           
           {/* Brand Logo */}
@@ -316,7 +316,7 @@ export const Navbar = () => {
                         </span>
                       )}
                       {isItemActive && (
-                        <span className="absolute -bottom-1 left-3 right-3 h-[2.5px] bg-[#2A835F] rounded-full transition-all duration-200" />
+                        <span className="absolute -bottom-1 left-3 right-6 h-[2px] bg-[#2A835F] rounded-full transition-all duration-200" />
                       )}
                     </button>
 
@@ -438,7 +438,7 @@ export const Navbar = () => {
                     </span>
                   )}
                   {isItemActive && (
-                    <span className="absolute -bottom-1 left-3 right-3 h-[2.5px] bg-[#2A835F] rounded-full transition-all duration-200" />
+                    <span className="absolute -bottom-1 left-3 right-3 h-[2px] bg-[#2A835F] rounded-full transition-all duration-200" />
                   )}
                 </Link>
               );

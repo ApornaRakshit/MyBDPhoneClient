@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../../services/api';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 import {
   Phone,
   Plus,
@@ -84,6 +86,7 @@ export const AdminIpPhoneManagement = () => {
     }
   };
 
+  const bulk = useBulkDelete('ip_phones', () => loadNumbers());
   return (
     <div className="space-y-8 pb-12">
       
@@ -111,6 +114,16 @@ export const AdminIpPhoneManagement = () => {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-sm">
+                {bulk.enabled && (
+                  <th className="pb-3 pr-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={numbers.length > 0 && bulk.selectedIds.length === numbers.length}
+                      onChange={() => bulk.toggleSelectAll(numbers.map((n) => n.id))}
+                      className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="pb-3">096 Number</th>
                 <th className="pb-3">Category</th>
                 <th className="pb-3">Assigned User</th>
@@ -132,6 +145,16 @@ export const AdminIpPhoneManagement = () => {
               ) : (
                 numbers.map((n) => (
                   <tr key={n.id} className="hover:bg-slate-50 transition-colors">
+                    {bulk.enabled && (
+                      <td className="py-3.5 pr-3">
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedIds.includes(n.id)}
+                          onChange={() => bulk.toggleSelect(n.id)}
+                          className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="py-3.5 font-mono font-bold text-[#092328] text-sm">{n.number}</td>
                     <td className="py-3.5">
                       <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase bg-[#12544F]/10 text-[#12544F]">
@@ -258,6 +281,12 @@ export const AdminIpPhoneManagement = () => {
         </div>
       )}
 
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, CheckCircle2, ExternalLink, RefreshCw } from 'lucide-react';
+import { Bell, CheckCircle2, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import API from '../../services/api';
 import Pagination from '../../components/common/Pagination';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 
 const PAGE_SIZE = 15;
 
@@ -10,6 +12,7 @@ export const AdminNotifications = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const bulk = useBulkDelete('notifications', () => load());
   const [markingAll, setMarkingAll] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
@@ -147,6 +150,17 @@ export const AdminNotifications = () => {
       )}
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+        {bulk.enabled && paginatedNotifications.length > 0 && (
+          <div className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-3 text-xs font-semibold text-slate-600">
+            <input
+              type="checkbox"
+              checked={paginatedNotifications.length > 0 && bulk.selectedIds.length === paginatedNotifications.length}
+              onChange={() => bulk.toggleSelectAll(paginatedNotifications.map((n) => n.id))}
+              className="w-4 h-4 accent-[#12544F] cursor-pointer"
+            />
+            <span>Select All</span>
+          </div>
+        )}
         {loading ? (
           <div className="p-12 text-center text-sm text-slate-400">Loading admin alerts...</div>
         ) : paginatedNotifications.length === 0 ? (
@@ -169,6 +183,15 @@ export const AdminNotifications = () => {
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
+                {bulk.enabled && (
+                  <input
+                    type="checkbox"
+                    checked={bulk.selectedIds.includes(n.id)}
+                    onChange={() => bulk.toggleSelect(n.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-4 h-4 mt-3 accent-[#12544F] cursor-pointer shrink-0"
+                  />
+                )}
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                     n.is_read ? 'bg-slate-100 text-slate-500' : 'bg-[#12544F]/10 text-[#12544F]'
@@ -233,6 +256,12 @@ export const AdminNotifications = () => {
           </div>
         )}
       </div>
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

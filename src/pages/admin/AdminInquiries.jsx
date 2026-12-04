@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../../services/api';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 import {
   Mail,
   Phone,
@@ -35,6 +37,7 @@ const STATUS_COLORS = {
 
 export const AdminInquiries = () => {
   const [inquiries, setInquiries] = useState([]);
+  const bulk = useBulkDelete('inquiries', () => loadInquiries());
   const [stats, setStats] = useState({ total: 0, unread: 0, new: 0, contacted: 0, in_progress: 0, resolved: 0, closed: 0 });
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -349,6 +352,17 @@ export const AdminInquiries = () => {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
+            {bulk.enabled && inquiries.length > 0 && (
+              <div className="px-5 py-3 bg-slate-50 flex items-center gap-3 text-xs font-semibold text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={inquiries.length > 0 && bulk.selectedIds.length === inquiries.length}
+                  onChange={() => bulk.toggleSelectAll(inquiries.map((i) => i.id))}
+                  className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                />
+                <span>Select All</span>
+              </div>
+            )}
             {inquiries.map((inquiry) => {
               const statusCfg = STATUS_COLORS[inquiry.status] || STATUS_COLORS.new;
               return (
@@ -360,6 +374,14 @@ export const AdminInquiries = () => {
                 >
                   {/* Left: Contact Info & Message */}
                   <div className="flex items-start gap-4 min-w-0 flex-1">
+                    {bulk.enabled && (
+                      <input
+                        type="checkbox"
+                        checked={bulk.selectedIds.includes(inquiry.id)}
+                        onChange={() => bulk.toggleSelect(inquiry.id)}
+                        className="w-4 h-4 mt-4 accent-[#12544F] cursor-pointer shrink-0"
+                      />
+                    )}
                     <div
                       className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 font-black text-base shadow-xs ${
                         !inquiry.is_read
@@ -702,6 +724,12 @@ export const AdminInquiries = () => {
           </div>
         </div>
       )}
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import API from '../../services/api';
-import { Search, CheckCircle2, XCircle, Eye, RefreshCw, WalletCards } from 'lucide-react';
+import { Search, CheckCircle2, XCircle, Eye, RefreshCw, WalletCards, Trash2 } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
 const money = (v) => `৳${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
@@ -10,6 +12,7 @@ const PAGE_SIZE = 15;
 export const AdminPaymentVerification = () => {
   const [payments, setPayments] = useState([]);
   const [status, setStatus] = useState('pending');
+  const bulk = useBulkDelete('payments', () => load());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -105,6 +108,16 @@ export const AdminPaymentVerification = () => {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50">
               <tr className="text-[11px] uppercase tracking-wider text-slate-400">
+                {bulk.enabled && (
+                  <th className="px-4 py-4 w-10">
+                    <input
+                      type="checkbox"
+                      checked={paginatedPayments.length > 0 && bulk.selectedIds.length === paginatedPayments.length}
+                      onChange={() => bulk.toggleSelectAll(paginatedPayments.map((p) => p.id))}
+                      className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="px-5 py-4">Date</th>
                 <th className="px-5 py-4">Customer</th>
                 <th className="px-5 py-4">Order / Recharge</th>
@@ -131,6 +144,16 @@ export const AdminPaymentVerification = () => {
               ) : (
                 paginatedPayments.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                    {bulk.enabled && (
+                      <td className="px-4 py-4">
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedIds.includes(p.id)}
+                          onChange={() => bulk.toggleSelect(p.id)}
+                          className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="px-5 py-4 text-sm text-slate-500">
                       {new Date(p.created_at).toLocaleString()}
                     </td>
@@ -267,6 +290,12 @@ export const AdminPaymentVerification = () => {
           </div>
         </div>
       )}
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };

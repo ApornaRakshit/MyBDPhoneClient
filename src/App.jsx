@@ -24,6 +24,7 @@ import { ResetPassword } from './pages/auth/ResetPassword';
 import { VerifyEmail } from './pages/auth/VerifyEmail';
 import DGePayResult from './pages/payment/DGePayResult';
 import MoneybagResult from './pages/payment/MoneybagResult';
+import NagadResult from './pages/payment/NagadResult';
 
 // User Portal Pages
 import { UserDashboard } from './pages/user/Dashboard';
@@ -62,6 +63,10 @@ import { AdminPaymentMethods } from './pages/admin/PaymentMethods';
 import { AdminNotifications } from './pages/admin/AdminNotifications';
 import { AdminInquiries } from './pages/admin/AdminInquiries';
 import { AdminProfile } from './pages/admin/AdminProfile';
+import { TrashBin } from './pages/admin/TrashBin';
+import { UserRolesManagement } from './pages/admin/UserRolesManagement';
+import { CouponManagement } from './pages/admin/CouponManagement';
+import { UserCheckout } from './pages/user/Checkout';
 import { CmsManager } from './pages/admin/cms/CmsManager';
 import { HomePageManager } from './pages/admin/HomePageManager';
 import { ContactPageManager } from './pages/admin/cms/ContactPageManager';
@@ -73,6 +78,7 @@ import { ProductLanding } from './pages/public/ProductLanding';
 import FeaturePage from './pages/public/FeaturePage';
 import DynamicCMSPage from './pages/public/DynamicCMSPage';
 import FeaturePageManager from './pages/admin/cms/FeaturePageManager';
+import { PageManager } from './pages/admin/cms/PageManager';
 import { ProductGuides } from './pages/public/ProductGuides';
 import { FaqHelpdesk } from './pages/public/FaqHelpdesk';
 import { ComplianceBtrc } from './pages/public/ComplianceBtrc';
@@ -83,7 +89,12 @@ import { RemoteWorkforceSolutionPage } from './pages/public/RemoteWorkforceSolut
 // Route Guards
 const PrivateRoute = ({ children }) => {
   const { user, isAdmin, loading } = useAuth();
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">Loading MyBDPhone...</div>;
+  if (loading) return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-sm text-slate-500">
+      <div className="w-6 h-6 border-2 border-[#12544F] border-t-transparent rounded-full animate-spin" />
+      <span>Loading MyBDPhone...</span>
+    </div>
+  );
   if (!user) return <Navigate to="/login" replace />;
   if (isAdmin || user.role === 'admin' || user.role === 'superadmin') {
     return <Navigate to="/admin/dashboard" replace />;
@@ -93,7 +104,12 @@ const PrivateRoute = ({ children }) => {
 
 const AdminRoute = ({ children }) => {
   const { user, isAdmin, loading } = useAuth();
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">Loading Control Room...</div>;
+  if (loading) return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-sm text-slate-500">
+      <div className="w-6 h-6 border-2 border-[#12544F] border-t-transparent rounded-full animate-spin" />
+      <span>Loading Control Room...</span>
+    </div>
+  );
   if (!user || !isAdmin) return <Navigate to="/admin/login" replace />;
   return children;
 };
@@ -107,11 +123,12 @@ export function App() {
           {/* Public Routes */}
           <Route path="/" element={<PublicLayout />}>
             <Route index element={<Home />} />
-            <Route path="ip-phone" element={<ProductLanding />} />
-            <Route path="business-ip-number" element={<ProductLanding />} />
-            <Route path="virtual-number" element={<ProductLanding />} />
-            <Route path="auto-dialer" element={<ProductLanding />} />
-            <Route path="voice-broadcast" element={<ProductLanding />} />
+            <Route path="ip-phone" element={<CmsAwarePage slug="ip-phone" fallback={<ProductLanding />} />} />
+            <Route path="business-ip-number" element={<CmsAwarePage slug="business-ip-number" fallback={<ProductLanding />} />} />
+            <Route path="virtual-number" element={<CmsAwarePage slug="virtual-number" fallback={<ProductLanding />} />} />
+            <Route path="auto-dialer" element={<CmsAwarePage slug="auto-dialer" fallback={<ProductLanding />} />} />
+            <Route path="voice-broadcast" element={<CmsAwarePage slug="voice-broadcast" fallback={<ProductLanding />} />} />
+            <Route path="clients" element={<CmsAwarePage slug="clients" fallback={<CmsManagedPage />} />} />
             <Route path="ai-calling" element={<CmsAwarePage slug="ai-calling" fallback={<AiCalling />} />} />
             <Route path="ai-calling-automation" element={<DynamicCMSPage slug="ai-calling-automation" />} />
             <Route path="ai-bangla-voice-tts" element={<DynamicCMSPage slug="ai-calling-automation" />} />
@@ -124,28 +141,28 @@ export function App() {
             <Route path="features/call-recording" element={<DynamicCMSPage slug="call-recording" />} />
             <Route path="call-recording" element={<DynamicCMSPage slug="call-recording" />} />
             <Route path="features/:slug" element={<FeaturePage />} />
-            <Route path="about" element={<About />} />
-            <Route path="why-choose-us" element={<WhyChooseUs />} />
+            <Route path="about" element={<CmsAwarePage slug="about" fallback={<About />} />} />
+            <Route path="why-choose-us" element={<CmsAwarePage slug="why-choose-us" fallback={<WhyChooseUs />} />} />
             <Route path="support" element={<Navigate to="/contact" replace />} />
             <Route path="knowledgebase" element={<Navigate to="/contact" replace />} />
             <Route path="help" element={<Navigate to="/contact" replace />} />
             <Route path="contact" element={<Contact />} />
-            <Route path="cloud-pbx" element={<CloudPbx />} />
-            <Route path="call-center" element={<CallCenter />} />
-            <Route path="solutions/fintech" element={<FinTechSolutionPage />} />
-            <Route path="financial-fintech" element={<FinTechSolutionPage />} />
-            <Route path="solutions/remote-workforce" element={<RemoteWorkforceSolutionPage />} />
-            <Route path="remote-workforce" element={<RemoteWorkforceSolutionPage />} />
+            <Route path="cloud-pbx" element={<CmsAwarePage slug="cloud-pbx" fallback={<CloudPbx />} />} />
+            <Route path="call-center" element={<CmsAwarePage slug="call-center" fallback={<CallCenter />} />} />
+            <Route path="solutions/fintech" element={<CmsAwarePage slug="financial-fintech" fallback={<FinTechSolutionPage />} />} />
+            <Route path="financial-fintech" element={<CmsAwarePage slug="financial-fintech" fallback={<FinTechSolutionPage />} />} />
+            <Route path="solutions/remote-workforce" element={<CmsAwarePage slug="remote-workforce" fallback={<RemoteWorkforceSolutionPage />} />} />
+            <Route path="remote-workforce" element={<CmsAwarePage slug="remote-workforce" fallback={<RemoteWorkforceSolutionPage />} />} />
             <Route path="recharge" element={<Navigate to="/user/recharge" replace />} />
             <Route path="dashboard" element={<Navigate to="/user/dashboard" replace />} />
             
             {/* Resources Hub Routes */}
             <Route path="resources/product-guides" element={<ProductGuides />} />
             <Route path="resources/faq-helpdesk" element={<FaqHelpdesk />} />
-            <Route path="resources/compliance-btrc" element={<ComplianceBtrc />} />
+            <Route path="resources/compliance-btrc" element={<CmsAwarePage slug="resources/compliance-btrc" fallback={<ComplianceBtrc />} />} />
             <Route path="resources/guides" element={<ProductGuides />} />
             <Route path="resources/faq" element={<FaqHelpdesk />} />
-            <Route path="resources/compliance" element={<ComplianceBtrc />} />
+            <Route path="resources/compliance" element={<CmsAwarePage slug="resources/compliance-btrc" fallback={<ComplianceBtrc />} />} />
             <Route path="resources" element={<ProductGuides />} />
 
             {/* Any one-level public path created from Admin CMS can be published without adding React code. */}
@@ -163,6 +180,7 @@ export function App() {
 
           <Route path="/payment/dgepay/result" element={<DGePayResult />} />
           <Route path="/payment/moneybag/result" element={<MoneybagResult />} />
+          <Route path="/payment/nagad/result" element={<NagadResult />} />
           <Route path="/page/:slug" element={<CmsManagedPage />} />
 
           {/* User Portal Routes */}
@@ -182,6 +200,7 @@ export function App() {
             <Route path="transactions" element={<UserTransactions />} />
             <Route path="calls" element={<Navigate to="/user/dashboard" replace />} />
             <Route path="packages" element={<UserMyPackages />} />
+            <Route path="checkout" element={<UserCheckout />} />
             <Route path="subscriptions" element={<UserMySubscriptions />} />
             <Route path="orders" element={<UserOrders />} />
             <Route path="shop" element={<UserShop />} />
@@ -204,6 +223,8 @@ export function App() {
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users" element={<AdminUsersManagement />} />
+            <Route path="roles" element={<UserRolesManagement />} />
+            <Route path="coupons" element={<CouponManagement />} />
             <Route path="ip-phone" element={<AdminIpPhoneManagement />} />
             <Route path="ai-calling" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="packages" element={<AdminPackageManagement />} />
@@ -215,6 +236,7 @@ export function App() {
             <Route path="contact-inquiries" element={<AdminInquiries />} />
             <Route path="payments" element={<AdminPaymentVerification />} />
             <Route path="notifications" element={<AdminNotifications />} />
+            <Route path="trash" element={<TrashBin />} />
             <Route path="payment-methods" element={<AdminPaymentMethods />} />
             <Route path="payment-settings" element={<AdminPaymentSettings />} />
             <Route path="subscriptions" element={<AdminSubscriptionManagement />} />
@@ -225,6 +247,7 @@ export function App() {
             <Route path="cms/resources" element={<ResourceCmsManager />} />
             <Route path="cms/faq" element={<Navigate to="/admin/cms/resources" replace />} />
             <Route path="cms/features" element={<FeaturePageManager />} />
+            <Route path="cms/page/*" element={<PageManager />} />
             <Route path="cms/:section" element={<CmsManager />} />
             <Route path="settings" element={<AdminWebsiteSettings />} />
             <Route path="profile" element={<AdminProfile />} />

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { isOnlinePaymentMethod, normalizePaymentMethodCode, normalizePaymentMethods } from '../../utils/paymentMethods';
 import { useAuth } from '../../context/AuthContext';
 import {
   Phone,
@@ -44,7 +45,7 @@ export const Packages = () => {
     API.get('/payment-methods/public')
       .then((res) => {
         if (res.data?.success) {
-          setPaymentMethods(res.data.methods || []);
+          setPaymentMethods(normalizePaymentMethods(res.data.methods || []));
         }
       })
       .catch((err) => {
@@ -82,32 +83,24 @@ export const Packages = () => {
     setManualProof(null);
     setManualNote('');
 
-    setPaymentMethod((current) => current || 'wallet_balance');
+    setPaymentMethod((current) => current ? normalizePaymentMethodCode(current) : 'wallet_balance');
   };
 
   const isManualPaymentMethod = (method) => {
-    if (!method) return false;
-
-    return ![
-      'wallet_balance',
-      'dgepay',
-      'moneybag',
-    ].includes(String(method).toLowerCase());
+    const code = normalizePaymentMethodCode(method);
+    if (!code) return false;
+    return code !== 'wallet_balance' && !isOnlinePaymentMethod(code);
   };
 
-  const isOnlineGateway = (method) => {
-    const code = String(method || '').toLowerCase();
-
-    return (
-      code === 'dgepay' ||
-      code === 'moneybag'
+  const isOnlineGateway = (method) =>
+    ['dgepay', 'moneybag', 'nagad_gateway'].includes(
+      normalizePaymentMethodCode(method)
     );
-  };
 
   const handleConfirmPurchase = async () => {
     if (!selectedPkg) return;
 
-    const selectedMethod = String(paymentMethod || '').toLowerCase();
+    const selectedMethod = normalizePaymentMethodCode(paymentMethod);
 
     const isWallet = selectedMethod === 'wallet_balance';
     const isOnline = isOnlineGateway(selectedMethod);
@@ -135,7 +128,7 @@ export const Packages = () => {
         const form = new FormData();
 
         form.append('item_id', selectedPkg.id);
-        form.append('payment_method', selectedMethod);
+        form.append('payment_method', normalizePaymentMethodCode(selectedMethod));
         form.append(
           'payment_reference',
           manualReference.trim()
@@ -163,7 +156,7 @@ export const Packages = () => {
         res = await API.post('/orders/checkout', {
           item_type: 'package',
           item_id: selectedPkg.id,
-          payment_method: selectedMethod,
+          payment_method: normalizePaymentMethodCode(selectedMethod),
         });
       }
 
@@ -176,7 +169,7 @@ export const Packages = () => {
 
       // -----------------------------------------
       // HOSTED GATEWAY
-      // Moneybag and DGePay both redirect here.
+      // DGePay, Moneybag, and Nagad Online redirect here.
       // -----------------------------------------
       const paymentUrl =
         res.data?.data?.payment_url;
@@ -557,19 +550,11 @@ export const Packages = () => {
                   )
                   .map((m) => {
 
-                    const code = String(
-                      m.code || ''
-                    ).toLowerCase();
+                    const code = normalizePaymentMethodCode(m.code);
 
-                    const isMoneybag =
-                      code === 'moneybag';
-
-                    const isGateway =
-                      String(
-                        m.method_type || ''
-                      ).toLowerCase() ===
-                        'gateway' ||
-                      isMoneybag;
+                    const isMoneybag = code === 'moneybag';
+                    const isNagad = code === 'nagad_gateway';
+                    const isGateway = isOnlinePaymentMethod(m);
 
                     return (
                       <button
@@ -577,11 +562,11 @@ export const Packages = () => {
                         type="button"
                         onClick={() =>
                           setPaymentMethod(
-                            m.code
+                            normalizePaymentMethodCode(m.code)
                           )
                         }
                         className={`p-3 rounded-xl border text-left text-sm font-bold ${
-                          paymentMethod === m.code
+                          normalizePaymentMethodCode(paymentMethod) === code
                             ? 'border-[#2A835F] bg-[#2A835F]/10 text-[#12544F]'
                             : 'border-slate-200 text-slate-600'
                         }`}
@@ -606,22 +591,19 @@ export const Packages = () => {
                           <span>
                             {isMoneybag
                               ? 'Moneybag'
-                              : m.name}
+                              : isNagad
+                                ? 'Nagad Online'
+                                : m.name}
                           </span>
 
                         </div>
 
                         <div className="text-[10px] font-medium text-slate-400 mt-1">
                           {isGateway
-                            ? isMoneybag
+                            ? (isMoneybag || isNagad)
                               ? 'Secure hosted checkout'
-                              : (m.provider ||
-                                'Online payment')
-                            : (
-                                m.account_number ||
-                                m.provider ||
-                                'Manual verification'
-                              )}
+                              : (m.provider || 'Online payment')
+                            : (m.account_number || m.provider || 'Manual verification')}
                         </div>
 
                       </button>
@@ -639,13 +621,13 @@ export const Packages = () => {
 
                 {paymentMethods.find(
                   (m) =>
-                    m.code === paymentMethod
+                    normalizePaymentMethodCode(m.code) === normalizePaymentMethodCode(paymentMethod)
                 )?.instructions && (
                   <div className="text-sm text-slate-600">
                     {
                       paymentMethods.find(
                         (m) =>
-                          m.code === paymentMethod
+                          normalizePaymentMethodCode(m.code) === normalizePaymentMethodCode(paymentMethod)
                       ).instructions
                     }
                   </div>
@@ -719,7 +701,7 @@ export const Packages = () => {
             )}
 
             {/* MONEYBAG INFO */}
-            {paymentMethod === 'moneybag' && (
+            {normalizePaymentMethodCode(paymentMethod) === 'moneybag' && (
               <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
 
                 <div className="flex items-start gap-2">
@@ -789,8 +771,10 @@ export const Packages = () => {
               >
                 {subscribing
                   ? 'Processing...'
-                  : paymentMethod === 'moneybag'
+                  : normalizePaymentMethodCode(paymentMethod) === 'moneybag'
                     ? 'Continue to Moneybag'
+                    : normalizePaymentMethodCode(paymentMethod) === 'nagad_gateway'
+                      ? 'Continue to Nagad'
                     : paymentMethod === 'dgepay'
                       ? 'Continue to DGePay'
                       : paymentMethod === 'wallet_balance'

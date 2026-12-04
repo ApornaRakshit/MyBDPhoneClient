@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import API from '../../services/api';
+import { normalizePaymentMethodCode, normalizePaymentMethods } from '../../utils/paymentMethods';
 import { useAuth } from '../../context/AuthContext';
 import {
   Wallet,
@@ -76,6 +77,46 @@ export const UserRecharge = () => {
   const { user, refreshUser } = useAuth();
 
   const [amount, setAmount] = useState('500');
+  const [couponCode, setCouponCode] = useState('');
+  const [activeCouponCode, setActiveCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponMsg, setCouponMsg] = useState('');
+  const [couponError, setCouponError] = useState('');
+
+  useEffect(() => {
+    if (!activeCouponCode) return;
+    const numAmt = Number(amount || 0);
+    if (numAmt <= 0) {
+      setAppliedCoupon(null);
+      setCouponMsg('');
+      setCouponError('');
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await API.post('/coupons/validate', {
+          code: activeCouponCode,
+          amount: numAmt,
+          context: 'recharge',
+        });
+        if (!cancelled) {
+          setAppliedCoupon(res.data);
+          setCouponMsg(res.data.message);
+          setCouponError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAppliedCoupon(null);
+          setCouponMsg('');
+          setCouponError(err.response?.data?.message || 'Invalid coupon');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [amount, activeCouponCode]);
   const [paymentMethod, setPaymentMethod] = useState('');
   const [senderPhone, setSenderPhone] = useState(user?.phone || '');
   const [recharges, setRecharges] = useState([]);
@@ -110,9 +151,7 @@ export const UserRecharge = () => {
         throw new Error(res.data?.message || 'Could not load payment methods');
       }
 
-      const allMethods = Array.isArray(res.data?.methods)
-        ? res.data.methods
-        : [];
+      const allMethods = normalizePaymentMethods(Array.isArray(res.data?.methods) ? res.data.methods : []);
 
       // User recharge page should display only ACTIVE ONLINE GATEWAYS.
       // Manual/mobile banking methods such as bKash/Nagad/Voucher are intentionally
@@ -125,7 +164,7 @@ export const UserRecharge = () => {
         return (
           active &&
           Boolean(code) &&
-          (type === 'gateway' || code === 'dgepay' || code === 'moneybag')
+          (type === 'gateway' || ['dgepay', 'moneybag', 'nagad_gateway'].includes(normalizePaymentMethodCode(code)))
         );
       });
 
@@ -134,8 +173,8 @@ export const UserRecharge = () => {
       // Prefer the currently selected gateway when still active;
       // otherwise prefer DGePay, then the first active gateway.
       setPaymentMethod((current) => {
-        if (current && gateways.some((method) => method.code === current)) {
-          return current;
+        if (current && gateways.some((method) => normalizePaymentMethodCode(method.code) === normalizePaymentMethodCode(current))) {
+          return normalizePaymentMethodCode(current);
         }
 
         const dgepay = gateways.find(
@@ -259,8 +298,9 @@ export const UserRecharge = () => {
     try {
       const res = await API.post('/recharge/process', {
         amount: numAmount,
-        payment_method: String(paymentMethod).toLowerCase(),
+        payment_method: normalizePaymentMethodCode(paymentMethod),
         sender_phone: senderPhone.trim(),
+        coupon_code: appliedCoupon?.coupon?.code || undefined,
       });
 
       if (!res.data?.success) {
@@ -405,14 +445,14 @@ export const UserRecharge = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {paymentMethods.map((method) => {
                     const code = String(method.code || '').toLowerCase();
-                    const selected = code === String(paymentMethod || '').toLowerCase();
+                    const selected = normalizePaymentMethodCode(code) === normalizePaymentMethodCode(paymentMethod);
                     const logo = getLogoUrl(method.logo_url);
 
                     return (
                       <button
                         key={method.id || code}
                         type="button"
-                        onClick={() => setPaymentMethod(code)}
+                        onClick={() => setPaymentMethod(normalizePaymentMethodCode(code))}
                         className={`p-3 rounded-xl border text-left font-bold transition-all ${
                           selected
                             ? 'border-[#2A835F] ring-2 ring-[#2A835F]/20 bg-slate-50'
@@ -478,7 +518,7 @@ export const UserRecharge = () => {
               <span>
                 {loading
                   ? 'Processing Transaction...'
-                  : `Proceed to Recharge ৳${money(amount || 0)}`}
+                  : `Proceed to Recharge ৳${money(appliedCoupon ? appliedCoupon.final_amount : (amount || 0))}`}
               </span>
             </button>
           </form>
@@ -520,6 +560,82 @@ export const UserRecharge = () => {
               </div>
             </div>
           )}
+
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
+            <div className="text-sm font-black uppercase tracking-wide text-slate-700">
+              Promo / Coupon Code
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="ENTER COUPON CODE"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono uppercase focus:bg-white focus:outline-none focus:border-[#12544F]"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  setCouponMsg('');
+                  setCouponError('');
+                  const trimmed = couponCode.trim().toUpperCase();
+                  if (!trimmed) return;
+                  try {
+                    const res = await API.post('/coupons/validate', {
+                      code: trimmed,
+                      amount: Number(amount || 0),
+                      context: 'recharge',
+                    });
+                    setActiveCouponCode(trimmed);
+                    setAppliedCoupon(res.data);
+                    setCouponMsg(res.data.message);
+                    setCouponError('');
+                  } catch (err) {
+                    setActiveCouponCode('');
+                    setAppliedCoupon(null);
+                    setCouponMsg('');
+                    setCouponError(err.response?.data?.message || 'Invalid coupon');
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              >
+                Apply
+              </button>
+              {(appliedCoupon || activeCouponCode) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCouponCode('');
+                    setActiveCouponCode('');
+                    setAppliedCoupon(null);
+                    setCouponMsg('');
+                    setCouponError('');
+                  }}
+                  className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            {couponMsg && <div className="text-xs font-semibold text-emerald-700">{couponMsg}</div>}
+            {couponError && <div className="text-xs font-semibold text-rose-600">{couponError}</div>}
+            {appliedCoupon && (
+              <div className="pt-2 border-t border-slate-100 text-xs space-y-1">
+                <div className="flex justify-between text-slate-500">
+                  <span>Subtotal:</span>
+                  <span>৳{Number(amount || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-emerald-700 font-bold">
+                  <span>Discount:</span>
+                  <span>-৳{Number(appliedCoupon.discount_amount || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-sm font-black text-[#12544F] pt-1">
+                  <span>Payable Total:</span>
+                  <span>৳{Number(appliedCoupon.final_amount || 0).toLocaleString()}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

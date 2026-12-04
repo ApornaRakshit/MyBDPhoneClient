@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../services/api';
+import { isNagadPaymentMethod, isOnlinePaymentMethod, normalizePaymentMethodCode, normalizePaymentMethods } from '../../utils/paymentMethods';
 import { useAuth } from '../../context/AuthContext';
 import {
   ShoppingBag,
@@ -41,7 +42,7 @@ export const Shop = () => {
 
     API.get('/payment-methods/public')
       .then((res) => {
-        if (res.data.success) setActivePaymentMethods(res.data.methods || []);
+        if (res.data.success) setActivePaymentMethods(normalizePaymentMethods(res.data.methods || []));
       })
       .catch((err) => console.error(err));
   }, []);
@@ -62,7 +63,7 @@ export const Shop = () => {
       if (prod.payment_methods.includes('wallet_balance')) {
         setPaymentMethod('wallet_balance');
       } else {
-        setPaymentMethod(prod.payment_methods[0]);
+        setPaymentMethod(normalizePaymentMethodCode(prod.payment_methods[0]));
       }
     } else {
       setPaymentMethod('wallet_balance');
@@ -76,7 +77,8 @@ export const Shop = () => {
     if (!allowed || !Array.isArray(allowed) || allowed.length === 0) {
       return activePaymentMethods;
     }
-    return activePaymentMethods.filter((m) => allowed.includes(m.code));
+    const normalizedAllowed = allowed.map(normalizePaymentMethodCode);
+    return activePaymentMethods.filter((m) => normalizedAllowed.includes(normalizePaymentMethodCode(m.code)));
   }, [selectedProduct, activePaymentMethods]);
 
   const allowWallet = useMemo(() => {
@@ -88,10 +90,10 @@ export const Shop = () => {
 
   const selectedMethodObj = useMemo(() => {
     if (paymentMethod === 'wallet_balance') return null;
-    return activePaymentMethods.find((m) => m.code === paymentMethod);
+    return activePaymentMethods.find((m) => normalizePaymentMethodCode(m.code) === normalizePaymentMethodCode(paymentMethod));
   }, [paymentMethod, activePaymentMethods]);
 
-  const isManualMethod = selectedMethodObj && selectedMethodObj.method_type !== 'gateway' && !['dgepay', 'moneybag'].includes(selectedMethodObj.code);
+  const isManualMethod = selectedMethodObj && !isOnlinePaymentMethod(selectedMethodObj) && !isNagadPaymentMethod(selectedMethodObj);
 
   const handleConfirmOrder = async () => {
     if (!selectedProduct) return;
@@ -109,7 +111,7 @@ export const Shop = () => {
       const res = await API.post('/orders/checkout', {
         item_type: 'shop_product',
         item_id: selectedProduct.id,
-        payment_method: paymentMethod,
+        payment_method: normalizePaymentMethodCode(paymentMethod),
         payment_reference: paymentReference.trim() || undefined,
         customer_note: customerNote.trim() || undefined,
       });
@@ -283,12 +285,12 @@ export const Shop = () => {
 
                 {availableMethodsForSelected.map((m) => {
                   const Icon = getMethodIcon(m.code, m.method_type);
-                  const isSelected = paymentMethod === m.code;
+                  const isSelected = normalizePaymentMethodCode(paymentMethod) === normalizePaymentMethodCode(m.code);
                   return (
                     <button
                       key={m.code}
                       type="button"
-                      onClick={() => setPaymentMethod(m.code)}
+                      onClick={() => setPaymentMethod(normalizePaymentMethodCode(m.code))}
                       className={`p-3 rounded-2xl border text-left text-sm font-bold transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
                           ? 'border-[#12544F] bg-[#12544F]/10 text-[#12544F] shadow-xs'
@@ -297,7 +299,7 @@ export const Shop = () => {
                     >
                       <div className="flex items-center justify-between mb-2">
                         <Icon className="w-4 h-4 text-[#12544F]" />
-                        {m.method_type === 'gateway' ? (
+                        {isOnlinePaymentMethod(m) ? (
                           <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold uppercase">Online</span>
                         ) : (
                           <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold uppercase">Manual</span>

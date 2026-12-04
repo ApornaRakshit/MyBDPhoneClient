@@ -6,8 +6,11 @@ import {
   Send,
   X,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Trash2
 } from 'lucide-react';
+import { useBulkDelete } from '../../hooks/useBulkDelete';
+import { BulkActionBar } from '../../components/admin/BulkActionBar';
 
 export const AdminTicketManagement = () => {
   const [tickets, setTickets] = useState([]);
@@ -76,6 +79,7 @@ export const AdminTicketManagement = () => {
     }
   };
 
+  const bulk = useBulkDelete('tickets', () => loadTickets());
   return (
     <div className="space-y-8 pb-12">
       
@@ -112,6 +116,16 @@ export const AdminTicketManagement = () => {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-sm">
+                {bulk.enabled && (
+                  <th className="pb-3 pr-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={tickets.length > 0 && bulk.selectedIds.length === tickets.length}
+                      onChange={() => bulk.toggleSelectAll(tickets.map((t) => t.id))}
+                      className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="pb-3">Ticket Code</th>
                 <th className="pb-3">Customer User</th>
                 <th className="pb-3">Department</th>
@@ -133,6 +147,16 @@ export const AdminTicketManagement = () => {
               ) : (
                 tickets.map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50 transition-colors">
+                    {bulk.enabled && (
+                      <td className="py-3.5 pr-3">
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedIds.includes(t.id)}
+                          onChange={() => bulk.toggleSelect(t.id)}
+                          className="w-4 h-4 accent-[#12544F] cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="py-3.5 font-mono font-bold text-[#12544F] text-sm">#{t.ticket_code}</td>
                     <td className="py-3.5">
                       <div className="font-bold text-[#092328]">{t.user_name}</div>
@@ -278,6 +302,12 @@ export const AdminTicketManagement = () => {
         </div>
       )}
 
+      <BulkActionBar
+        selectedCount={bulk.selectedIds.length}
+        onDelete={bulk.handleBulkDelete}
+        onClear={bulk.clearSelection}
+        deleting={bulk.deleting}
+      />
     </div>
   );
 };
